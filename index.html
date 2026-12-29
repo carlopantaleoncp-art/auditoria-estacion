@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Control y Auditoría E/S — V2</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #0b1120; color: #f1f5f9; margin: 0; padding: 16px; }
+    .container { max-width: 1120px; margin: 0 auto; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 18px; margin-bottom: 16px; box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
+    .login-box { max-width: 400px; margin: 70px auto; }
+    h1 { color: #fbbf24; margin: 0 0 4px; font-size: 21px; }
+    h2 { color: #fbbf24; margin: 0 0 12px; font-size: 15px; border-bottom: 1px solid #334155; padding-bottom: 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    h3 { color: #94a3b8; margin: 12px 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; }
+    label { display: block; font-size: 11px; color: #94a3b8; margin-bottom: 3px; }
+    input, select { width: 100%; background: #0f172a; border: 1px solid #475569; color: #fff; padding: 8px 10px; border-radius: 8px; font-size: 13px; margin-bottom: 8px; }
+    input:focus, select:focus { outline: none; border-color: #fbbf24; }
+    input[readonly] { background: #090d16; color: #34d399; font-weight: 700; border-color: #1e3a2f; }
+    button { background: #f59e0b; color: #0f172a; border: none; padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 13px; }
+    button:hover { background: #d97706; }
+    .btn-green { background: #10b981; width: 100%; font-size: 15px; padding: 13px; color: #052e16; margin-top: 8px; }
+    .btn-green:hover { background: #059669; }
+    .btn-blue { background: #38bdf8; color: #082f49; }
+    .btn-blue:hover { background: #0284c7; color: #fff; }
+    .btn-sec { background: #334155; color: #fbbf24; font-size: 11px; padding: 6px 10px; }
+    .btn-red { background: rgba(239,68,68,0.2); color: #fca5a5; font-size: 11px; padding: 6px 10px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; }
+    .hidden { display: none !important; }
+    .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .big-num { font-size: 24px; font-weight: 800; color: #34d399; }
+    .alert-box { padding: 14px; border-radius: 10px; margin-top: 12px; border: 1px solid; font-size: 13px; }
+    .ROJO { background: rgba(127,29,29,0.55); border-color: #ef4444; color: #fecaca; }
+    .AMARILLO { background: rgba(120,53,15,0.55); border-color: #f59e0b; color: #fde68a; }
+    .VERDE { background: rgba(6,78,59,0.55); border-color: #10b981; color: #a7f3d0; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #334155; }
+    th { color: #94a3b8; font-size: 11px; text-transform: uppercase; }
+    .badge { padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 11px; }
+    .badge-ROJO { background: rgba(239,68,68,0.2); color: #fca5a5; }
+    .badge-AMARILLO { background: rgba(245,158,11,0.2); color: #fcd34d; }
+    .badge-VERDE { background: rgba(16,185,129,0.2); color: #6ee7b7; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .tab-btn { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; }
+    .tab-btn.active { background: #fbbf24; color: #0f172a; border-color: #fbbf24; }
+    .tank-box { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 10px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .kpi { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px; }
+    .kpi span { display: block; font-size: 11px; color: #94a3b8; }
+    .kpi strong { font-size: 20px; color: #fbbf24; }
+  </style>
+</head>
+<body>
+
+  <script>
+    const SUPABASE_URL = "https://avosipsabbwhebimyfrv.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_6LHNT0O6dtf2JCSiSEmLhw_DaUlp4xt";
+    let ACCESS_TOKEN = "";
+    let USER_EMAIL = "";
+    let TABLA_AFORO_CACHE = {};
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+  </script>
+
+  <!-- LOGIN -->
+  <div id="login-screen" class="card login-box">
+    <h1>Auditoría Estación de Servicio V2</h1>
+    <p style="color:#94a3b8; font-size:13px; margin-top:0;">Control Volumétrico, IA, Bancos PDF y Bóveda</p>
+    <label>Correo electrónico</label>
+    <input id="email" type="email" placeholder="tu@correo.com" />
+    <label>Contraseña</label>
+    <input id="password" type="password" placeholder="••••••••" />
+    <p id="login-error" style="color:#f87171; font-size:13px;" class="hidden"></p>
+    <button style="width:100%;" onclick="iniciarSesion()">Entrar al Panel</button>
+  </div>
+
+  <!-- APP PRINCIPAL -->
+  <div id="app-screen" class="container hidden">
+    <div class="card header">
+      <div>
+        <h1>Panel Gerencial E/S — Versión 2.0</h1>
+        <span style="color:#94a3b8; font-size:12px;">5 Tanques Fibratank (36.659 L) • 16 Mangueras • Lector IA • Banco PDF • Bóveda</span>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <span id="user-badge" style="font-size:12px; color:#cbd5e1;"></span>
+        <button class="btn-red" onclick="cerrarSesion()">Salir</button>
+      </div>
+    </div>
+
+    <!-- NAVEGACIÓN POR PESTAÑAS -->
+    <div class="tabs">
+      <button class="tab-btn active" onclick="cambiarTab('tab-auditoria', this)">1. Auditoría Diaria + IA</button>
+      <button class="tab-btn" onclick="cambiarTab('tab-mangueras', this)">2. 16 Mangueras (Totalizadores)</button>
+      <button class="tab-btn" onclick="cambiarTab('tab-bancos', this)">3. Bancos (PDF / TXT / CSV)</button>
+      <button class="tab-btn" onclick="cambiarTab('tab-boveda', this)">4. Bóveda y Destino del Dinero</button>
+    </div>
+
+    <!-- ================= TAB 1: AUDITORÍA DIARIA + IA + VARA CM ================= -->
+    <div id="tab-auditoria">
+      <!-- Lector IA de Foto de Planilla + Vara Rápida -->
+      <div class="grid-2">
+        <div class="card">
+          <h2><span>Lector Automático de Planilla (IA Vision)</span></h2>
+          <label>Clave API Gemini (se guarda solo en tu navegador)</label>
+          <input id="gemini-key" type="password" placeholder="Pega tu AIzaSy... de Google AI Studio" onchange="guardarGeminiKey()" />
+          <label>Sube o toma foto de la Planilla Diaria</label>
+          <input id="foto-planilla" type="file" accept="image/*" style="border:none; padding:4px 0;" />
+          <button class="btn-blue" style="width:100%;" onclick="extraerPlanillaConIA()">Leer Foto con IA y Rellenar Campos</button>
+          <p id="ia-status" style="font-size:12px; color:#38bdf8; margin:6px 0 0;" class="hidden"></p>
+        </div>
+
+        <div class="card">
+          <h2>Calculadora Rápida Vara Fibratank (36.659 L)</h2>
+          <div style="display:flex; gap:12px; align-items:center; margin-top:16px;">
+            <div style="flex:1;">
+              <label>Lectura en Vara (cm: 0.5 a 229.5)</label>
+              <input id="vara-cm" type="number" step="0.5" min="0.5" max="229.5" oninput="consultarAforoRapido()" placeholder="Ej: 164.5" style="margin:0;" />
+            </div>
+            <div style="background:#0f172a; padding:10px 16px; border-radius:10px; border:1px solid #334155; text-align:right;">
+              <span style="display:block; font-size:11px; color:#94a3b8;">Litros Reales</span>
+              <span id="vara-litros" class="big-num">0 L</span>
+            </div>
+          </div>
+          <p style="font-size:11px; color:#94a3b8; margin-top:12px;">Tabla Fibratank de 459 puntos cargada en memoria para cálculo instantáneo.</p>
+        </div>
+      </div>
+
+      <!-- Formulario de Jornada -->
+      <div class="card">
+        <h2>
+          <span>Auditoría Volumétrica y Financiera</span>
+          <button class="btn-sec" onclick="cargarInventarioAnterior()">Traer Inventario Final del Último Cierre</button>
+        </h2>
+
+        <div class="grid-4">
+          <div><label>Fecha Planilla</label><input id="fecha" type="date" /></div>
+          <div><label>Tasa BCV (Bs/$)</label><input id="tasa_bcv" type="number" step="0.01" placeholder="948.96" /></div>
+          <div><label>Precio Gasolina ($)</label><input id="precio_gas" type="number" step="0.01" value="0.50" /></div>
+          <div><label>Precio Diésel ($)</label><input id="precio_die" type="number" step="0.01" value="0.50" /></div>
+        </div>
+
+        <div class="grid-3">
+          <div>
+            <h3>1. Inventario Inicial (Ayer)</h3>
+            <label>Gasolina Inicial (L)</label>
+            <input id="inv_ini_gas" type="number" placeholder="0" />
+            <label>Diésel Inicial (L)</label>
+            <input id="inv_ini_die" type="number" placeholder="0" />
+          </div>
+          <div>
+            <h3>2. Recepción Gandolas Hoy</h3>
+            <label>Gasolina Recibida (L)</label>
+            <input id="rec_gas" type="number" value="0" />
+            <label>Diésel Recibido (L)</label>
+            <input id="rec_die" type="number" value="0" />
+          </div>
+          <div>
+            <h3>3. Ventas Surtidores Hoy (o desde Tab 2)</h3>
+            <label>Litros Gasolina Vendidos</label>
+            <input id="venta_gas_l" type="number" placeholder="0" />
+            <label>Litros Diésel Vendidos</label>
+            <input id="venta_die_l" type="number" placeholder="0" />
+          </div>
+        </div>
+
+        <h3>4. Medición de los 5 Tanques en Centímetros (cm) → Conversión Automática Fibratank</h3>
+        <div class="grid-5">
+          <div class="tank-box">
+            <label>Tanque 1 (Gas) cm</label>
+            <input id="t1_cm" type="number" step="0.5" placeholder="cm" oninput="actualizarTanque('t1')" />
+            <label>Litros T1</label>
+            <input id="t1_g" type="number" placeholder="Litros" />
+          </div>
+          <div class="tank-box">
+            <label>Tanque 2 (Gas) cm</label>
+            <input id="t2_cm" type="number" step="0.5" placeholder="cm" oninput="actualizarTanque('t2')" />
+            <label>Litros T2</label>
+            <input id="t2_g" type="number" placeholder="Litros" />
+          </div>
+          <div class="tank-box">
+            <label>Tanque 3 (Gas) cm</label>
+            <input id="t3_cm" type="number" step="0.5" placeholder="cm" oninput="actualizarTanque('t3')" />
+            <label>Litros T3</label>
+            <input id="t3_g" type="number" placeholder="Litros" />
+          </div>
+          <div class="tank-box">
+            <label>Tanque 5 (Diésel) cm</label>
+            <input id="t5_cm" type="number" step="0.5" placeholder="cm" oninput="actualizarTanque('t5')" />
+            <label>Litros T5</label>
+            <input id="t5_d" type="number" placeholder="Litros" />
+          </div>
+          <div class="tank-box">
+            <label>Tanque 6 (Diésel) cm</label>
+            <input id="t6_cm" type="number" step="0.5" placeholder="cm" oninput="actualizarTanque('t6')" />
+            <label>Litros T6</label>
+            <input id="t6_d" type="number" placeholder="Litros" />
+          </div>
+        </div>
+
+        <h3>5. Liquidación Financiera Multimoneda</h3>
+        <div class="grid-3">
+          <div><label>Punto de Venta (Bs.)</label><input id="pv_bs" type="number" step="0.01" value="0" /></div>
+          <div><label>Efectivo Divisas ($ USD)</label><input id="efec_usd" type="number" step="0.01" value="0" /></div>
+          <div><label>Efectivo Bolívares (Bs.)</label><input id="efec_bs" type="number" step="0.01" value="0" /></div>
+          <div><label>Transferencias / Pago Móvil ($ eq.)</label><input id="transf_usd" type="number" step="0.01" value="0" /></div>
+          <div><label>Cuentas por Cobrar / Créditos ($)</label><input id="cxc_usd" type="number" step="0.01" value="0" /></div>
+          <div><label>Gastos / Vales Operativos ($)</label><input id="gastos_usd" type="number" step="0.01" value="0" /></div>
+        </div>
+
+        <button class="btn-green" onclick="auditarYGuardar()">Ejecutar Auditoría Completa y Guardar en Supabase</button>
+        <div id="dictamen-box" class="hidden"></div>
+      </div>
+
+      <div class="card">
+        <h2 style="color:#fff;">Histórico de Jornadas Auditadas</h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Tasa BCV</th>
+                <th>Venta Total ($)</th>
+                <th>Justificado ($)</th>
+                <th>Descuadre ($)</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-historial"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= TAB 2: 16 MANGUERAS ================= -->
+    <div id="tab-mangueras" class="hidden">
+      <div class="card">
+        <h2>
+          <span>Control Individual de 16 Mangueras (Totalizadores Electrónicos)</span>
+          <button class="btn-sec" onclick="trasladarManguerasAAuditoria()">Enviar Totales a Auditoría Diaria →</button>
+        </h2>
+        <p style="font-size:12px; color:#94a3b8; margin-top:0;">Ingresa lectura inicial y final de cada manguera (3 Islas Gasolina x 4 mangueras + 2 Islas Diésel x 2 mangueras).</p>
+        <div class="kpi-grid">
+          <div class="kpi"><span>Total Gasolina (12 Mangueras)</span><strong id="tot-mangueras-gas">0.00 L</strong></div>
+          <div class="kpi"><span>Total Diésel (4 Mangueras)</span><strong id="tot-mangueras-die">0.00 L</strong></div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Manguera</th>
+                <th>Isla</th>
+                <th>Producto</th>
+                <th>Totalizador Inicial</th>
+                <th>Totalizador Final</th>
+                <th>Litros Despachados</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-mangueras"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= TAB 3: BANCOS PDF / TXT / CSV ================= -->
+    <div id="tab-bancos" class="hidden">
+      <div class="card">
+        <h2 style="color:#38bdf8;">Conciliación Bancaria (Estados de Cuenta PDF, TXT o CSV)</h2>
+        <p style="font-size:12px; color:#94a3b8; margin-top:0;">Sube tu estado de cuenta descargado del banco en <b>PDF</b> o lote en <b>TXT/CSV</b>. El sistema extrae los abonos y permite buscar referencias o montos de Punto de Venta.</p>
+        <div class="grid-2">
+          <div>
+            <label>Archivo Bancario (.pdf, .txt, .csv)</label>
+            <input type="file" id="archivo-banco-v2" accept=".pdf,.txt,.csv" onchange="procesarBancoV2(event)" />
+          </div>
+          <div>
+            <label>Buscar Referencia o Monto (Bs.)</label>
+            <input id="filtro-banco" type="text" oninput="filtrarTablaBanco()" placeholder="Ej: 14416069 o 35742472" />
+          </div>
+        </div>
+        <div id="resumen-banco-v2" style="font-size:13px; margin:10px 0; color:#38bdf8;"></div>
+        <div style="overflow-x:auto; max-height:420px;">
+          <table>
+            <thead>
+              <tr><th>Línea / Movimiento Detectado</th><th>Estado / Monto</th></tr>
+            </thead>
+            <tbody id="tabla-banco-v2"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= TAB 4: BÓVEDA Y DESTINO DEL DINERO ================= -->
+    <div id="tab-boveda" class="hidden">
+      <div class="card">
+        <h2>Bóveda y Trazabilidad de Efectivo (¿Dónde está el dinero?)</h2>
+        <div class="kpi-grid">
+          <div class="kpi"><span>Efectivo USD Acumulado en Cierres</span><strong id="bov-gen-usd">$0.00</strong></div>
+          <div class="kpi"><span>Remesas USD Entregadas a Ti</span><strong id="bov-ent-usd" style="color:#34d399;">$0.00</strong></div>
+          <div class="kpi"><span>Saldo USD Pendiente en Estación</span><strong id="bov-sal-usd" style="color:#f87171;">$0.00</strong></div>
+        </div>
+
+        <h3>Registrar Entrega de Efectivo / Remesa / Pago</h3>
+        <div class="grid-4">
+          <div><label>Fecha Entrega</label><input id="rem-fecha" type="date" /></div>
+          <div>
+            <label>Tipo Movimiento</label>
+            <select id="rem-tipo">
+              <option value="ENTREGA_PROPIETARIO">Entrega en mano al Propietario</option>
+              <option value="DEPOSITO_BANCARIO">Depósito / Custodia Bancaria</option>
+              <option value="PAGO_PROVEEDOR">Pago a Proveedor / Flete</option>
+            </select>
+          </div>
+          <div><label>Monto USD ($)</label><input id="rem-usd" type="number" step="0.01" value="0" /></div>
+          <div><label>Monto Bolívares (Bs.)</label><input id="rem-bs" type="number" step="0.01" value="0" /></div>
+        </div>
+        <div class="grid-2">
+          <div><label>Nota / Quien entrega y recibe</label><input id="rem-nota" type="text" placeholder="Ej: Entregado por encargado turno día" /></div>
+          <div style="display:flex; align-items:flex-end;"><button style="width:100%; margin-bottom:8px;" onclick="registrarRemesa()">Registrar Movimiento de Bóveda</button></div>
+        </div>
+
+        <h3>Historial de Retiros y Entregas</h3>
+        <table>
+          <thead><tr><th>Fecha</th><th>Tipo</th><th>USD ($)</th><th>Bolívares (Bs.)</th><th>Detalle</th></tr></thead>
+          <tbody id="tabla-remesas"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const MANGUERAS_LISTA = [
+      { id: "G-I1-M1", isla: "Isla 1", prod: "GASOLINA" }, { id: "G-I1-M2", isla: "Isla 1", prod: "GASOLINA" },
+      { id: "G-I1-M3", isla: "Isla 1", prod: "GASOLINA" }, { id: "G-I1-M4", isla: "Isla 1", prod: "GASOLINA" },
+      { id: "G-I2-M1", isla: "Isla 2", prod: "GASOLINA" }, { id: "G-I2-M2", isla: "Isla 2", prod: "GASOLINA" },
+      { id: "G-I2-M3", isla: "Isla 2", prod: "GASOLINA" }, { id: "G-I2-M4", isla: "Isla 2", prod: "GASOLINA" },
+      { id: "G-I3-M1", isla: "Isla 3", prod: "GASOLINA" }, { id: "G-I3-M2", isla: "Isla 3", prod: "GASOLINA" },
+      { id: "G-I3-M3", isla: "Isla 3", prod: "GASOLINA" }, { id: "G-I3-M4", isla: "Isla 3", prod: "GASOLINA" },
+      { id: "D-I1-M1", isla: "Isla 4 (D)", prod: "DIESEL" }, { id: "D-I1-M2", isla: "Isla 4 (D)", prod: "DIESEL" },
+      { id: "D-I2-M1", isla: "Isla 5 (D)", prod: "DIESEL" }, { id: "D-I2-M2", isla: "Isla 5 (D)", prod: "DIESEL" }
+    ];
+    let MOVIMIENTOS_BANCO_CACHE = [];
+
+    function headersSupabase() {
+      return {
+        "apikey": SUPABASE_ANON_KEY,
+        "Authorization": "Bearer " + (ACCESS_TOKEN || SUPABASE_ANON_KEY),
+        "Content-Type": "application/json"
+      };
+    }
+
+    function cambiarTab(tabId, btn) {
+      ["tab-auditoria", "tab-mangueras", "tab-bancos", "tab-boveda"].forEach(id => document.getElementById(id).classList.add("hidden"));
+      document.getElementById(tabId).classList.remove("hidden");
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      if (tabId === "tab-boveda") actualizarBoveda();
+    }
+
+    async function iniciarSesion() {
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+      const errEl = document.getElementById("login-error");
+      errEl.classList.add("hidden");
+
+      try {
+        const res = await fetch(SUPABASE_URL + "/auth/v1/token?grant_type=password", {
+          method: "POST",
+          headers: { "apikey": SUPABASE_ANON_KEY, "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errEl.textContent = "Error: " + (data.error_description || data.msg || "Credenciales inválidas");
+          errEl.classList.remove("hidden");
+          return;
+        }
+        ACCESS_TOKEN = data.access_token;
+        USER_EMAIL = data.user.email;
+        document.getElementById("login-screen").classList.add("hidden");
+        document.getElementById("app-screen").classList.remove("hidden");
+        document.getElementById("user-badge").textContent = USER_EMAIL;
+        const savedKey = localStorage.getItem("gemini_api_key");
+        if (savedKey) document.getElementById("gemini-key").value = savedKey;
+        await cargarTablaAforoCompleta();
+        renderizarMangueras();
+        cargarHistorial();
+      } catch (e) {
+        errEl.textContent = "Error de conexión con Supabase.";
+        errEl.classList.remove("hidden");
+      }
+    }
+
+    function cerrarSesion() { location.reload(); }
+    function guardarGeminiKey() { localStorage.setItem("gemini_api_key", document.getElementById("gemini-key").value.trim()); }
+
+    // --- Cargar los 459 puntos de Aforo Fibratank en memoria ---
+    async function cargarTablaAforoCompleta() {
+      const res = await fetch(SUPABASE_URL + "/rest/v1/tabla_aforo?select=cm,litros&limit=500", { headers: headersSupabase() });
+      const data = await res.json();
+      (data || []).forEach(r => { TABLA_AFORO_CACHE[Number(r.cm).toFixed(1)] = r.litros; });
+    }
+
+    function buscarLitrosPorCm(cmVal) {
+      const cm = parseFloat(cmVal);
+      if (isNaN(cm) || cm < 0.5 || cm > 229.5) return null;
+      const key = (Math.round(cm * 2) / 2).toFixed(1);
+      return TABLA_AFORO_CACHE[key] !== undefined ? TABLA_AFORO_CACHE[key] : null;
+    }
+
+    function consultarAforoRapido() {
+      const litros = buscarLitrosPorCm(document.getElementById("vara-cm").value);
+      document.getElementById("vara-litros").textContent = litros !== null ? litros.toLocaleString() + " L" : "Fuera de rango";
+    }
+
+    function actualizarTanque(prefijo) {
+      const cm = document.getElementById(prefijo + "_cm").value;
+      const litros = buscarLitrosPorCm(cm);
+      const targetId = (prefijo === "t5" || prefijo === "t6") ? prefijo + "_d" : prefijo + "_g";
+      if (litros !== null) document.getElementById(targetId).value = litros;
+    }
+
+    // --- 16 Mangueras ---
+    function renderizarMangueras() {
+      const tbody = document.getElementById("tabla-mangueras");
+      tbody.innerHTML = MANGUERAS_LISTA.map((m, idx) =>
+        "<tr>" +
+          "<td><b>" + m.id + "</b></td>" +
+          "<td>" + m.isla + "</td>" +
+          "<td>" + m.prod + "</td>" +
+          "<td><input type='number' step='0.01' id='mi-" + idx + "' oninput='recalcularMangueras()' placeholder='Inicial' style='margin:0;'/></td>" +
+          "<td><input type='number' step='0.01' id='mf-" + idx + "' oninput='recalcularMangueras()' placeholder='Final' style='margin:0;'/></td>" +
+          "<td id='md-" + idx + "' style='font-weight:bold; color:#34d399;'>0.00 L</td>" +
+        "</tr>"
+      ).join("");
+    }
+
+    function recalcularMangueras() {
+      let totG = 0, totD = 0;
+      MANGUERAS_LISTA.forEach((m, idx) => {
+        const ini = parseFloat(document.getElementById("mi-" + idx).value) || 0;
+        const fin = parseFloat(document.getElementById("mf-" + idx).value) || 0;
+        const dif = fin >= ini ? (fin - ini) : 0;
+        document.getElementById("md-" + idx).textContent = dif.toFixed(2) + " L";
+        if (m.prod === "GASOLINA") totG += dif; else totD += dif;
+      });
+      document.getElementById("tot-mangueras-gas").textContent = totG.toFixed(2) + " L";
+      document.getElementById("tot-mangueras-die").textContent = totD.toFixed(2) + " L";
+    }
+
+    function trasladarManguerasAAuditoria() {
+      const gas = parseFloat(document.getElementById("tot-mangueras-gas").textContent) || 0;
+      const die = parseFloat(document.getElementById("tot-mangueras-die").textContent) || 0;
+      document.getElementById("venta_gas_l").value = gas.toFixed(2);
+      document.getElementById("venta_die_l").value = die.toFixed(2);
+      cambiarTab("tab-auditoria", document.querySelectorAll(".tab-btn")[0]);
+      alert("Totales de las 16 mangueras trasladados a la Auditoría Diaria.");
+    }
+
+    // --- Lector IA de Foto de Planilla (Gemini Vision) ---
+    async function extraerPlanillaConIA() {
+      const apiKey = document.getElementById("gemini-key").value.trim();
+      const fileInput = document.getElementById("foto-planilla");
+      const statusEl = document.getElementById("ia-status");
+      if (!apiKey) return alert("Pega primero tu clave API de Gemini (gratuita en aistudio.google.com).");
+      if (!fileInput.files.length) return alert("Selecciona o toma una foto de la planilla primero.");
+
+      statusEl.textContent = "Analizando planilla con IA... espera 5 segundos...";
+      statusEl.classList.remove("hidden");
+
+      const file = fileInput.files[0];
+      const base64 = await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(",")[1]);
+        reader.readAsDataURL(file);
+      });
+
+      const prompt = "Extrae de esta planilla de estación de servicio un JSON puro (sin markdown) con estas claves exactas: fecha (YYYY-MM-DD), tasa_bcv (numero), venta_gas_l (numero), venta_die_l (numero), rec_gas (numero), rec_die (numero), t1_g (numero o null), t2_g (numero o null), t3_g (numero o null), t5_d (numero o null), t6_d (numero o null), pv_bs (numero), efec_usd (numero), efec_bs (numero), transf_usd (numero, incluye notas marginales de transferencias), cxc_usd (numero), gastos_usd (numero).";
+
+      try {
+        const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + apiKey, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: file.type, data: base64 } }] }],
+            generationConfig: { response_mime_type: "application/json", temperature: 0 }
+          })
+        });
+        const data = await res.json();
+        const texto = data.candidates[0].content.parts[0].text;
+        const d = JSON.parse(texto);
+
+        if (d.fecha) document.getElementById("fecha").value = d.fecha;
+        if (d.tasa_bcv) document.getElementById("tasa_bcv").value = d.tasa_bcv;
+        if (d.venta_gas_l) document.getElementById("venta_gas_l").value = d.venta_gas_l;
+        if (d.venta_die_l) document.getElementById("venta_die_l").value = d.venta_die_l;
+        if (d.rec_gas) document.getElementById("rec_gas").value = d.rec_gas;
+        if (d.rec_die) document.getElementById("rec_die").value = d.rec_die;
+        if (d.t1_g !== null) document.getElementById("t1_g").value = d.t1_g;
+        if (d.t2_g !== null) document.getElementById("t2_g").value = d.t2_g;
+        if (d.t3_g !== null) document.getElementById("t3_g").value = d.t3_g;
+        if (d.t5_d !== null) document.getElementById("t5_d").value = d.t5_d;
+        if (d.t6_d !== null) document.getElementById("t6_d").value = d.t6_d;
+        if (d.pv_bs) document.getElementById("pv_bs").value = d.pv_bs;
+        if (d.efec_usd) document.getElementById("efec_usd").value = d.efec_usd;
+        if (d.efec_bs) document.getElementById("efec_bs").value = d.efec_bs;
+        if (d.transf_usd) document.getElementById("transf_usd").value = d.transf_usd;
+        if (d.cxc_usd) document.getElementById("cxc_usd").value = d.cxc_usd;
+        if (d.gastos_usd) document.getElementById("gastos_usd").value = d.gastos_usd;
+
+        statusEl.textContent = "✅ Campos rellenados automáticamente. Revisa y pulsa 'Ejecutar Auditoría'.";
+      } catch (e) {
+        statusEl.textContent = "❌ Error leyendo la imagen: verifica tu clave de Gemini o la nitidez de la foto.";
+      }
+    }
+
+    // --- Bancos PDF / TXT / CSV ---
+    async function procesarBancoV2(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      MOVIMIENTOS_BANCO_CACHE = [];
+
+      if (file.name.toLowerCase().endsWith(".pdf")) {
+        const buf = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+        for (let p = 1; p <= pdf.numPages; p++) {
+          const page = await pdf.getPage(p);
+          const content = await page.getTextContent();
+          const linea = content.items.map(i => i.str).join(" ");
+          MOVIMIENTOS_BANCO_CACHE.push({ texto: "Pág " + p + ": " + linea, estado: "PDF EXTRAÍDO" });
+        }
+      } else {
+        const text = await file.text();
+        const lineas = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+        lineas.forEach(l => {
+          const ok = l.toLowerCase().includes("liquidado");
+          MOVIMIENTOS_BANCO_CACHE.push({ texto: l, estado: ok ? "LIQUIDADO ✓" : "MOVIMIENTO" });
+        });
+      }
+      document.getElementById("resumen-banco-v2").textContent = "Archivo procesado: " + MOVIMIENTOS_BANCO_CACHE.length + " bloques/líneas cargadas.";
+      filtrarTablaBanco();
+    }
+
+    function filtrarTablaBanco() {
+      const q = document.getElementById("filtro-banco").value.toLowerCase();
+      const filtrados = MOVIMIENTOS_BANCO_CACHE.filter(m => m.texto.toLowerCase().includes(q));
+      document.getElementById("tabla-banco-v2").innerHTML = filtrados.slice(0, 80).map(m =>
+        "<tr><td>" + m.texto + "</td><td><b style='color:#34d399;'>" + m.estado + "</b></td></tr>"
+      ).join("");
+    }
+
+    // --- Bóveda y Destino del Dinero ---
+    function obtenerRemesas() {
+      return JSON.parse(localStorage.getItem("es_remesas_v2") || "[]");
+    }
+
+    function registrarRemesa() {
+      const fecha = document.getElementById("rem-fecha").value;
+      const tipo = document.getElementById("rem-tipo").value;
+      const usd = parseFloat(document.getElementById("rem-usd").value) || 0;
+      const bs = parseFloat(document.getElementById("rem-bs").value) || 0;
+      const nota = document.getElementById("rem-nota").value;
+      if (!fecha || (usd === 0 && bs === 0)) return alert("Indica fecha y monto entregado.");
+      const lista = obtenerRemesas();
+      lista.unshift({ fecha, tipo, usd, bs, nota });
+      localStorage.setItem("es_remesas_v2", JSON.stringify(lista));
+      actualizarBoveda();
+    }
+
+    async function actualizarBoveda() {
+      const res = await fetch(SUPABASE_URL + "/rest/v1/auditorias_diarias?select=datos_completos", { headers: headersSupabase() });
+      const data = await res.json();
+      let genUsd = 0;
+      (data || []).forEach(r => { if (r.datos_completos && r.datos_completos.efecUsd) genUsd += Number(r.datos_completos.efecUsd); });
+      const remesas = obtenerRemesas();
+      const entUsd = remesas.reduce((acc, item) => acc + item.usd, 0);
+      document.getElementById("bov-gen-usd").textContent = "$" + genUsd.toFixed(2);
+      document.getElementById("bov-ent-usd").textContent = "$" + entUsd.toFixed(2);
+      document.getElementById("bov-sal-usd").textContent = "$" + (genUsd - entUsd).toFixed(2);
+      document.getElementById("tabla-remesas").innerHTML = remesas.map(r =>
+        "<tr><td>" + r.fecha + "</td><td>" + r.tipo + "</td><td>$" + r.usd.toFixed(2) + "</td><td>" + r.bs.toFixed(2) + " Bs</td><td>" + (r.nota || "-") + "</td></tr>"
+      ).join("");
+    }
+
+    // --- Auditoría Principal ---
+    async function cargarInventarioAnterior() {
+      const res = await fetch(SUPABASE_URL + "/rest/v1/auditorias_diarias?select=fecha,inv_cierre_gasolina_l,inv_cierre_diesel_l&order=fecha.desc&limit=1", { headers: headersSupabase() });
+      const data = await res.json();
+      if (data && data.length > 0) {
+        document.getElementById("inv_ini_gas").value = data[0].inv_cierre_gasolina_l;
+        document.getElementById("inv_ini_die").value = data[0].inv_cierre_diesel_l;
+        alert("Inventario cargado desde el cierre del " + data[0].fecha);
+      } else {
+        alert("Aún no hay cierres previos guardados.");
+      }
+    }
+
+    async function auditarYGuardar() {
+      const fecha = document.getElementById("fecha").value;
+      const tasa = parseFloat(document.getElementById("tasa_bcv").value);
+      if (!fecha || !tasa) return alert("Completa al menos Fecha y Tasa BCV.");
+
+      const pGas = parseFloat(document.getElementById("precio_gas").value) || 0.5;
+      const pDie = parseFloat(document.getElementById("precio_die").value) || 0.5;
+      const iniGas = parseFloat(document.getElementById("inv_ini_gas").value) || 0;
+      const iniDie = parseFloat(document.getElementById("inv_ini_die").value) || 0;
+      const recGas = parseFloat(document.getElementById("rec_gas").value) || 0;
+      const recDie = parseFloat(document.getElementById("rec_die").value) || 0;
+      const venGas = parseFloat(document.getElementById("venta_gas_l").value) || 0;
+      const venDie = parseFloat(document.getElementById("venta_die_l").value) || 0;
+
+      const t1 = parseFloat(document.getElementById("t1_g").value) || 0;
+      const t2 = parseFloat(document.getElementById("t2_g").value) || 0;
+      const t3 = parseFloat(document.getElementById("t3_g").value) || 0;
+      const t5Val = document.getElementById("t5_d").value;
+      const t5 = parseFloat(t5Val) || 0;
+      const t6 = parseFloat(document.getElementById("t6_d").value) || 0;
+
+      const cierreGas = t1 + t2 + t3;
+      const cierreDie = t5 + t6;
+
+      const pvBs = parseFloat(document.getElementById("pv_bs").value) || 0;
+      const efecUsd = parseFloat(document.getElementById("efec_usd").value) || 0;
+      const efecBs = parseFloat(document.getElementById("efec_bs").value) || 0;
+      const transfUsd = parseFloat(document.getElementById("transf_usd").value) || 0;
+      const cxcUsd = parseFloat(document.getElementById("cxc_usd").value) || 0;
+      const gastosUsd = parseFloat(document.getElementById("gastos_usd").value) || 0;
+
+      const alertas = [];
+      const ventaTotalUsd = Number(((venGas * pGas) + (venDie * pDie)).toFixed(2));
+      const justificadoUsd = Number(((pvBs / tasa) + efecUsd + (efecBs / tasa) + transfUsd + cxcUsd + gastosUsd).toFixed(2));
+      const descuadreUsd = Number((justificadoUsd - ventaTotalUsd).toFixed(2));
+
+      if (Math.abs(descuadreUsd) > 1.0) {
+        alertas.push("DESCUADRE DE CAJA: Venta teórica $" + ventaTotalUsd.toFixed(2) + " vs Justificado $" + justificadoUsd.toFixed(2) + " (Dif: " + (descuadreUsd >= 0 ? "+" : "") + "$" + descuadreUsd.toFixed(2) + ").");
+      }
+      if (t5Val === "") alertas.push("TANQUE INCOMPLETO: El Tanque 5 (Diésel) quedó vacío.");
+
+      if (iniGas > 0) {
+        const salidaGas = (iniGas + recGas) - cierreGas;
+        const difGas = Number((venGas - salidaGas).toFixed(2));
+        if (Math.abs(difGas) > venGas * 0.004) alertas.push("DESVIACIÓN GASOLINA: Surtidores " + venGas + " L vs Tanques " + salidaGas + " L (Dif: " + (difGas >= 0 ? "+" : "") + difGas + " L).");
+      }
+      if (iniDie > 0) {
+        const salidaDie = (iniDie + recDie) - cierreDie;
+        const difDie = Number((venDie - salidaDie).toFixed(2));
+        if (Math.abs(difDie) > venDie * 0.004) alertas.push("DESVIACIÓN DIÉSEL: Surtidores " + venDie + " L vs Tanques " + salidaDie + " L (Dif: " + (difDie >= 0 ? "+" : "") + difDie + " L).");
+      }
+
+      const semaforo = alertas.length >= 2 ? "ROJO" : (alertas.length === 1 ? "AMARILLO" : "VERDE");
+
+      const h = headersSupabase();
+      h["Prefer"] = "resolution=merge-duplicates";
+      const res = await fetch(SUPABASE_URL + "/rest/v1/auditorias_diarias?on_conflict=fecha", {
+        method: "POST",
+        headers: h,
+        body: JSON.stringify({
+          fecha, tasa_bcv: tasa,
+          gasolina_vendida_l: venGas, diesel_vendido_l: venDie,
+          inv_cierre_gasolina_l: cierreGas, inv_cierre_diesel_l: cierreDie,
+          venta_total_usd: ventaTotalUsd, justificado_total_usd: justificadoUsd,
+          descuadre_usd: descuadreUsd, semaforo, alertas,
+          datos_completos: { t1, t2, t3, t5, t6, pvBs, efecUsd, efecBs, transfUsd, cxcUsd, gastosUsd }
+        })
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        return alert("Error guardando en Supabase: " + (err.message || JSON.stringify(err)));
+      }
+
+      const box = document.getElementById("dictamen-box");
+      box.className = "alert-box " + semaforo;
+      box.innerHTML = "<div style='font-weight:800; font-size:15px; margin-bottom:6px;'>Dictamen de Auditoría: SEMÁFORO " + semaforo + " (Guardado ✓)</div>" +
+        "<p style='margin:0 0 8px;'>Venta Total: <b>$" + ventaTotalUsd.toFixed(2) + "</b> | Justificado: <b>$" + justificadoUsd.toFixed(2) + "</b> | Descuadre: <b>$" + descuadreUsd.toFixed(2) + "</b></p>" +
+        (alertas.length ? "<ul style='margin:0; padding-left:20px;'>" + alertas.map(a => "<li>" + a + "</li>").join("") + "</ul>" : "<p style='margin:0;'>Todo cuadra dentro de tolerancia operativa y cambiaria.</p>");
+      box.classList.remove("hidden");
+      cargarHistorial();
+    }
+
+    async function cargarHistorial() {
+      const res = await fetch(SUPABASE_URL + "/rest/v1/auditorias_diarias?select=*&order=fecha.desc&limit=15", { headers: headersSupabase() });
+      const data = await res.json();
+      document.getElementById("tabla-historial").innerHTML = (data || []).map(row =>
+        "<tr><td>" + row.fecha + "</td><td>" + row.tasa_bcv + "</td><td>$" + Number(row.venta_total_usd).toFixed(2) +
+        "</td><td>$" + Number(row.justificado_total_usd).toFixed(2) + "</td><td><b>$" + Number(row.descuadre_usd).toFixed(2) +
+        "</b></td><td><span class='badge badge-" + row.semaforo + "'>" + row.semaforo + "</span></td></tr>"
+      ).join("");
+    }
+  </script>
+</body>
+</html>
